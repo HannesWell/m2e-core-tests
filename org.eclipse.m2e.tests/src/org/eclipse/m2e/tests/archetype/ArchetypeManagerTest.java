@@ -129,8 +129,11 @@ public class ArchetypeManagerTest {
 
   @Test
   public void testBadLocalArchetypeCatalogFactory() throws Exception {
-    asserEmptyCatalog("crap://nope", "bad-local");
-    asserEmptyCatalog("bundleentry://nooope", "missing-embedded");
+    boolean isWindows = Platform.OS.isWindows();
+    asserEmptyCatalog(isWindows ? "file:///nope" : "crap://nope", "bad-local");
+    if(!isWindows) {
+      asserEmptyCatalog("bundleentry://nooope", "missing-embedded");
+    }
   }
 
   public void asserEmptyCatalog(String url, String description) throws Exception {

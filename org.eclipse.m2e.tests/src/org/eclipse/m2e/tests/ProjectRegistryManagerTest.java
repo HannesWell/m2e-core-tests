@@ -68,8 +68,6 @@ import org.codehaus.plexus.classworlds.realm.ClassRealm;
 import org.codehaus.plexus.util.FileUtils;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.DefaultArtifact;
-import org.apache.maven.artifact.repository.ArtifactRepositoryPolicy;
 import org.apache.maven.project.MavenProject;
 
 import org.eclipse.m2e.core.MavenPlugin;
@@ -978,11 +976,11 @@ public class ProjectRegistryManagerTest {
     IProject[] projects = importProjects("projects/simple-pom", new String[] {"pom.xml"}, new ResolverConfiguration());
     assertEquals(1, projects.length);
     assertNotNull(projects[0]);
-    Artifact artifact = new DefaultArtifact("org.eclipse.m2e.projects", "simple-pom", "1.0.0", null, "pom", "", null);
-    artifact = manager.getWorkspaceLocalRepository().find(artifact);
-    assertTrue(artifact.isResolved());
-    assertNotNull(artifact.getFile());
-    assertEquals(projects[0].getFile("pom.xml").getLocation().toFile(), artifact.getFile());
+    var artifact = new org.eclipse.aether.artifact.DefaultArtifact("org.eclipse.m2e.projects", "simple-pom", "pom",
+        "1.0.0");
+    File file = manager.getWorkspaceReader().findArtifact(artifact);
+    assertNotNull(file);
+    assertEquals(projects[0].getFile("pom.xml").getLocation().toFile(), file);
   }
 
   @Test
@@ -1210,7 +1208,7 @@ public class ProjectRegistryManagerTest {
 
     String originalPolicy = mavenConfiguration.getGlobalChecksumPolicy();
     try {
-      setChecksumPolicy(ArtifactRepositoryPolicy.CHECKSUM_POLICY_FAIL);
+      setChecksumPolicy(RepositoryPolicy.CHECKSUM_POLICY_FAIL);
       IProject project = importProject("projects/418674_ChecksumPolicy/checksum-test/pom.xml");
       IJavaProject javaProject = JavaCore.create(project);
       assertHasMarker(project, IMavenConstants.MARKER_DEPENDENCY_ID, "Checksum validation failed");
@@ -1218,7 +1216,7 @@ public class ProjectRegistryManagerTest {
       IClasspathEntry[] cp = BuildPathManager.getMaven2ClasspathContainer(javaProject).getClasspathEntries();
       ClasspathHelpers.assertClasspath(new String[] {".*bad-checksum-0.0.1-SNAPSHOT.jar"}, cp);
 
-      setChecksumPolicy(ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN);
+      setChecksumPolicy(RepositoryPolicy.CHECKSUM_POLICY_WARN);
 
       Set<IFile> pomFiles = getPomFiles(project);
       manager.refresh(pomFiles, monitor);
@@ -1262,7 +1260,7 @@ public class ProjectRegistryManagerTest {
       ClasspathHelpers.assertClasspath(new String[] {".*bad-checksum-0.0.1-SNAPSHOT.jar"}, cp);
 
       //Override specific repo config
-      setChecksumPolicy(ArtifactRepositoryPolicy.CHECKSUM_POLICY_WARN);
+      setChecksumPolicy(RepositoryPolicy.CHECKSUM_POLICY_WARN);
 
       Set<IFile> pomFiles = getPomFiles(project);
       manager.refresh(pomFiles, monitor);

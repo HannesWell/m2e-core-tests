@@ -34,6 +34,7 @@ import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
+import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.NullProgressMonitor;
@@ -41,8 +42,6 @@ import org.eclipse.core.runtime.Status;
 
 import org.codehaus.plexus.util.FileUtils;
 
-import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.repository.ArtifactRepository;
 import org.apache.maven.execution.MavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.lifecycle.LifecycleExecutor;
@@ -50,7 +49,6 @@ import org.apache.maven.lifecycle.MavenExecutionPlan;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuildingRequest;
-import org.apache.maven.repository.RepositorySystem;
 
 import org.eclipse.m2e.core.MavenPlugin;
 import org.eclipse.m2e.core.embedder.ILocalRepositoryListener;
@@ -108,7 +106,7 @@ public class MavenImplTest {
     String origSettings = configuration.getUserSettingsFile();
     try {
       configuration.setUserSettingsFile(new File("settingsWithCustomRepo.xml").getCanonicalPath());
-      List<ArtifactRepository> repositories;
+      List<RemoteRepository> repositories;
 
       // artifact repositories
       repositories = maven.getArtifactRepositories(false);
@@ -132,7 +130,7 @@ public class MavenImplTest {
     String origSettings = configuration.getUserSettingsFile();
     try {
       configuration.setUserSettingsFile(new File("settingsWithCustomRepo.xml").getCanonicalPath());
-      List<ArtifactRepository> repositories;
+      List<RemoteRepository> repositories;
 
       // artifact repositories
       repositories = maven.getArtifactRepositories(true);
@@ -150,7 +148,7 @@ public class MavenImplTest {
     String origSettings = configuration.getUserSettingsFile();
     try {
       configuration.setUserSettingsFile(new File("settingsWithDefaultRepos.xml").getCanonicalPath());
-      List<ArtifactRepository> repositories;
+      List<RemoteRepository> repositories;
 
       // artifact repositories
       repositories = maven.getArtifactRepositories(false);
@@ -190,67 +188,62 @@ public class MavenImplTest {
 
   @Test
   public void testIsUnavailable() throws Exception {
-    RepositorySystem repositorySystem = maven.getPlexusContainer().lookup(RepositorySystem.class);
+    String groupId = "missing";
+    String artifactId = "missing";
+    String version = "1.2.3";
+    String type = "jar";
+    String classifier = "sources";
 
-    Artifact a = repositorySystem.createArtifactWithClassifier("missing", "missing", "1.2.3", "jar", "sources");
-
-    ArtifactRepository localRepository = maven.getLocalRepository();
-    File localPath = new File(localRepository.getBasedir(), localRepository.pathOf(a)).getParentFile();
+    File localPath = new File(maven.getLocalRepositoryPath(),
+        maven.getArtifactPath(groupId, artifactId, version, type, classifier)).getParentFile();
     FileUtils.deleteDirectory(localPath);
 
     // no remote repositories
-    assertTrue(maven.isUnavailable(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(),
-        a.getClassifier(), null));
+    assertTrue(maven.isUnavailable(groupId, artifactId, version, type, classifier, null));
 
-    ArrayList<ArtifactRepository> repositories = new ArrayList<>();
-    repositories.add(repositorySystem.createDefaultRemoteRepository());
+    ArrayList<RemoteRepository> repositories = new ArrayList<>();
+    repositories.add(new RemoteRepository.Builder("central", "default", "https://repo.maven.apache.org/maven2").build());
 
     // don't know yet if the artifact is available from defaultRepository
-    assertFalse(maven.isUnavailable(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(),
-        a.getClassifier(), repositories));
+    assertFalse(maven.isUnavailable(groupId, artifactId, version, type, classifier, repositories));
 
     // attempt resolve from default repository and verify unresolved
     try {
-      maven.resolve(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(), a.getClassifier(),
-          repositories, monitor);
+      maven.resolve(groupId, artifactId, version, type, classifier, repositories, monitor);
       fail();
     } catch(CoreException e) {
       // expected
     }
 
     // the artifact is known to be UNavailable from default remote repository
-    assertTrue(maven.isUnavailable(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(),
-        a.getClassifier(), repositories));
+    assertTrue(maven.isUnavailable(groupId, artifactId, version, type, classifier, repositories));
 
     // now lets try with custom repository
-    repositories.add(repositorySystem.createArtifactRepository("foo", "bar", null, null, null));
-    assertFalse(maven.isUnavailable(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(),
-        a.getClassifier(), repositories));
+    repositories.add(new RemoteRepository.Builder("foo", "default", "bar").build());
+    assertFalse(maven.isUnavailable(groupId, artifactId, version, type, classifier, repositories));
     try {
-      maven.resolve(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(), a.getClassifier(),
-          repositories, monitor);
+      maven.resolve(groupId, artifactId, version, type, classifier, repositories, monitor);
       fail();
     } catch(CoreException e) {
       // expected
     }
-    assertTrue(maven.isUnavailable(a.getGroupId(), a.getArtifactId(), a.getBaseVersion(), a.getType(),
-        a.getClassifier(), repositories));
+    assertTrue(maven.isUnavailable(groupId, artifactId, version, type, classifier, repositories));
 
   }
 
   @Test
   public void testLocalRepositoryListener() throws Exception {
-    List<ArtifactRepository> repositories = maven.getArtifactRepositories(true);
-    final ArtifactRepository localRepository = maven.getLocalRepository();
+    List<RemoteRepository> repositories = maven.getArtifactRepositories(true);
+    final String localRepository = maven.getLocalRepositoryPath();
 
-    FileUtils.deleteDirectory(new File(localRepository.getBasedir(), "junit/junit/3.8.2"));
+    FileUtils.deleteDirectory(new File(localRepository, "junit/junit/3.8.2"));
 
     ILocalRepositoryListener listener = (repositoryBasedir, baseArtifact, artifact, artifactFile) -> {
-      assertEquals(localRepository.getBasedir(), repositoryBasedir.getAbsolutePath());
+      assertEquals(localRepository, repositoryBasedir.getAbsolutePath());
 
       assertEquals("junit:junit:3.8.2::", artifact.toPortableString());
 
-      assertEquals(new File(localRepository.getBasedir(), "junit/junit/3.8.2/junit-3.8.2.jar"),
+      assertEquals(new File(localRepository, "junit/junit/3.8.2/junit-3.8.2.jar"),
           artifactFile.getAbsoluteFile());
     };
 
@@ -278,7 +271,7 @@ public class MavenImplTest {
       configuration.setUserSettingsFile(new File("src/org/eclipse/m2e/tests/embedder/settings-unreadable.xml")
           .getCanonicalPath());
       assertNotNull(maven.getSettings());
-      assertNotNull(maven.getLocalRepository());
+      assertNotNull(maven.getLocalRepositoryPath());
       ((RepositoryRegistry) MavenPlugin.getRepositoryRegistry()).updateRegistry(null);
     } finally {
       configuration.setUserSettingsFile(origSettings);
@@ -424,11 +417,9 @@ public class MavenImplTest {
       configuration.setUserSettingsFile(new File("resources/settings/settingsWithSystemPropertySubstitution.xml")
           .getCanonicalPath());
 
-      ArtifactRepository repository = maven.getLocalRepository();
-
       File location = new File(System.getProperty("user.home"), ".m2/repository-my-project").getCanonicalFile();
 
-      assertEquals(location, new File(repository.getBasedir()).getCanonicalFile());
+      assertEquals(location, new File(maven.getLocalRepositoryPath()).getCanonicalFile());
     } finally {
       configuration.setUserSettingsFile(origSettings);
     }

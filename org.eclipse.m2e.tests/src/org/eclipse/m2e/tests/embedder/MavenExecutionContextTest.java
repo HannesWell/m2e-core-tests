@@ -54,7 +54,7 @@ public class MavenExecutionContextTest {
   public void testBasic() throws Exception {
     final MavenExecutionContext context = maven.createExecutionContext();
     context.execute((context1, monitor) -> {
-      assertNotNull(context1.getLocalRepository());
+      assertNotNull(context1.getExecutionRequest().getLocalRepositoryPath());
       assertNotNull(context1.getRepositorySession());
       assertNotNull(context1.getSession());
       return null;
@@ -112,7 +112,6 @@ public class MavenExecutionContextTest {
   public void testIllegalState() throws Exception {
     final MavenExecutionContext context = maven.createExecutionContext();
 
-    assertThrows(IllegalStateException.class, () -> context.getLocalRepository());
     assertThrows(IllegalStateException.class, () -> context.getRepositorySession());
     assertThrows(IllegalStateException.class, () -> context.getSession());
     assertThrows(IllegalStateException.class, () -> context.execute((context1, monitor) -> {

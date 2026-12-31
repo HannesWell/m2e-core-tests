@@ -583,7 +583,7 @@ public class JavaClasspathTest {
     IMaven maven = MavenPlugin.getMaven();
     var artifact = maven.resolve("junit", "junit", "4.13.1", "jar", null, maven.getArtifactRepositories(), monitor);
     Path target = Path.of(maven.getLocalRepositoryPath(),
-        maven.getArtifactPath(maven.getLocalRepository(), "junit", "junit", "4.13.1", "jar", null));
+        maven.getArtifactPath("junit", "junit", "4.13.1", "jar", null));
     if(!Files.exists(target)) {
       Files.createDirectories(target.getParent());
       Files.copy(artifact.getFile().toPath(), target);
